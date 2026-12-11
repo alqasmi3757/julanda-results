@@ -77,6 +77,15 @@ textarea{width:100%;font:inherit;font-size:.92rem;padding:10px;border:1.5px soli
 footer{text-align:center;color:var(--mut);font-size:.8rem;padding:6px 14px 14px;max-width:720px;margin:0 auto}
 footer b{color:var(--navy)}
 .lf{width:100%;height:auto;margin-top:6px}
+.linkbtn{display:block;margin:14px auto 0;background:none;border:0;color:var(--crim);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;font-size:.95rem}
+.linkbtn.pulse{background:#fdecef;border-radius:99px;padding:6px 14px;text-decoration:none}
+.ph{display:flex;gap:6px;align-items:center;margin-top:6px}
+.ph input{font-size:1rem;padding:8px 10px;letter-spacing:1px;flex:1;min-width:0}
+.ph .ok{color:var(--ok);font-weight:800;font-size:.85rem;white-space:nowrap}
+.ph .bad{color:var(--crim);font-size:.82rem}
+.list .row.col{flex-direction:column;align-items:stretch}
+.help{margin-top:16px;padding-top:16px;border-top:1px dashed var(--line)}
+input.txt{direction:rtl;text-align:right;letter-spacing:0;font-size:1rem}
 .hide{display:none!important}
 .print-only{display:none}
 @media(max-width:420px){.kpis{grid-template-columns:repeat(2,1fr)}th,td{padding:9px 5px}.stu{grid-template-columns:1fr 1fr}}
@@ -116,6 +125,21 @@ footer b{color:var(--navy)}
       <button class="btn wide" id="go" type="submit">عرض النتيجة</button>
       <div id="m" class="msg"></div>
     </form>
+    <button class="linkbtn" id="helpBtn" type="button">لا أستطيع الدخول؟</button>
+    <div id="help" class="help hide">
+      <h2>طلب مساعدة من إدارة المدرسة</h2>
+      <p class="sub">إذا لم يكن رقم هاتفكم مسجّلًا لدى المدرسة أو تغيّر، اكتبوا البيانات وسيُفتح واتساب برسالة جاهزة إلى المدرسة. بعد تحديث الرقم تستطيعون الدخول.</p>
+      <label for="hName">اسم الطالب الرباعي</label>
+      <input id="hName" class="txt" maxlength="80">
+      <label for="hCls">الصف والشعبة</label>
+      <input id="hCls" class="txt" maxlength="20" placeholder="مثال: 8/3">
+      <label for="hCivil">الرقم المدني للطالب</label>
+      <input id="hCivil" inputmode="numeric" maxlength="12">
+      <label for="hPhone">رقم هاتف ولي الأمر الحالي</label>
+      <input id="hPhone" inputmode="numeric" maxlength="12" placeholder="9xxxxxxx">
+      <button class="btn wa wide" id="hSend" type="button">إرسال الطلب عبر واتساب 📲</button>
+      <div id="hm" class="msg"></div>
+    </div>
   </section>
 
   <!-- النتيجة -->
@@ -175,6 +199,16 @@ footer b{color:var(--navy)}
         <div class="list" id="aList"></div>
       </div>
       <div class="card">
+        <h2>أرقام أولياء الأمور</h2>
+        <p class="sub">ابحث عن أي طالب وحدّث رقم ولي أمره. يُحفظ فورًا في ملف النتائج ويُسجَّل التعديل في ورقة «سجل تعديل الأرقام».</p>
+        <div class="tabs" id="phTabs">
+          <button data-m="none" class="act">بدون رقم (<span id="phN">0</span>)</button>
+          <button data-m="search">بحث عن طالب</button>
+        </div>
+        <input id="phQ" class="txt hide" placeholder="اكتب جزءًا من اسم الطالب أو رقمه المدني">
+        <div class="list" id="phList"></div>
+      </div>
+      <div class="card">
         <h2>رابط البوابة ورسالة الرد التلقائي</h2>
         <p class="sub">انسخ الرسالة وضعها في «رسالة الترحيب» أو «رسالة الغياب» في واتساب للأعمال.</p>
         <textarea id="aTxt"></textarea>
@@ -194,6 +228,8 @@ footer b{color:var(--navy)}
 
 <script>
 /* ====== ضع هنا رابط تطبيق الويب من Apps Script (ينتهي بـ /exec) ====== */
+/* رقم واتساب المدرسة لاستقبال طلبات المساعدة (بالصيغة الدولية بدون + أو 00) */
+const SCHOOL_WA = '96891390079';
 const API = 'https://script.google.com/macros/s/AKfycbxHpAXLsEV9esWhiJ4jsiwFgSx6Ly3pZ3Ma6r6ABahe36-Lrj6zhAOAvgd-9V9rphidsg/exec';
 
 const $ = id => document.getElementById(id);
@@ -212,8 +248,9 @@ function demoApi(p){
     return (dig(p.civil)==='12345678'&&dig(p.pin)==='4321')?{ok:true,s:DEMO_S}:{ok:false,msg:'البيانات غير صحيحة. المحاولات المتبقية: 4'}; }
   if(p.pin!=='3757') return {ok:false,msg:'رمز الإدارة غير صحيح'};
   if(p.action==='setOpen'){demoOpen=!!p.open;}
+  if(p.action==='setPhone') return {ok:true,phone:dig(p.phone)};
   const G=['السابع','الثامن','التاسع'],rows=[];
-  G.forEach((g,gi)=>{for(let s=1;s<=[14,12,11][gi];s++)for(let i=0;i<35;i++)rows.push({n:'طالب '+(i+1)+' — '+g+' '+s,g,s:String(s),p:i%17?'9'+String(1234567+i*311).slice(0,7):'',v:(i*7+s*3)%5<3?1:0});});
+  G.forEach((g,gi)=>{for(let s=1;s<=[14,12,11][gi];s++)for(let i=0;i<35;i++)rows.push({c:String(10000000+gi*100000+s*100+i),n:'طالب '+(i+1)+' — '+g+' '+s,g,s:String(s),p:i%17?'9'+String(1234567+i*311).slice(0,7):'',v:(i*7+s*3)%5<3?1:0});});
   return {ok:true,open:demoOpen,rows};
 }
 async function api(p){
@@ -232,7 +269,7 @@ $('f').addEventListener('submit',async e=>{
   $('go').disabled=true; $('go').textContent='جارٍ البحث…'; msg($('m'));
   try{
     const r=await api({action:'result',civil,pin});
-    if(r.ok) show(r.s); else msg($('m'),r.msg,r.closed?'info':'err');
+    if(r.ok) show(r.s); else { msg($('m'),r.msg,r.closed?'info':'err'); if(!r.closed) $('helpBtn').classList.add('pulse'); }
   }catch(err){ msg($('m'),'تعذّر الاتصال. تأكد من الإنترنت وحاول مرة أخرى.','err'); }
   $('go').disabled=false; $('go').textContent='عرض النتيجة';
 });
@@ -252,7 +289,7 @@ const portal = () => location.origin+location.pathname;
 async function aLoad(){
   const r=await api({action:'stats',pin:AP});
   if(!r.ok){ msg($('am'),r.msg,'err'); return false; }
-  DATA=r; aRender(); return true;
+  DATA=r; aRender(); phRender(); return true;
 }
 $('aGo').onclick=async()=>{ AP=$('apin').value.trim(); $('aGo').disabled=true; $('aGo').textContent='جارٍ الاتصال…'; msg($('am'));
   try{ if(await aLoad()){ $('aLogin').classList.add('hide'); $('aBody').classList.remove('hide'); } }
@@ -290,6 +327,49 @@ function aList(){
   $('aListC').classList.remove('hide'); $('aListC').scrollIntoView({behavior:'smooth'});
 }
 $('aCopy').onclick=async()=>{ try{await navigator.clipboard.writeText($('aTxt').value);}catch(e){$('aTxt').select();document.execCommand('copy');} $('aCopy').textContent='✓ تم النسخ'; setTimeout(()=>$('aCopy').textContent='📋 نسخ الرسالة',1800); };
+
+/* ----- أرقام أولياء الأمور ----- */
+let PHM='none';
+const nrm=x=>String(x||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
+$('phTabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{PHM=b.dataset.m;$('phTabs').querySelectorAll('button').forEach(x=>x.classList.toggle('act',x===b));
+  $('phQ').classList.toggle('hide',PHM!=='search'); if(PHM==='search') $('phQ').focus(); phRender();});
+$('phQ').addEventListener('input',()=>phRender());
+function phRender(){
+  if(!DATA) return; const R=DATA.rows;
+  $('phN').textContent=R.filter(r=>r.p.length<8).length;
+  let L;
+  if(PHM==='none') L=R.filter(r=>r.p.length<8);
+  else { const q=$('phQ').value.trim(); if(q.length<2){ $('phList').innerHTML='<div class="hint">اكتب حرفين على الأقل.</div>'; return; }
+    const d=dig(q), w=nrm(q).split(/\s+/).filter(Boolean);
+    L=R.filter(r=> d.length>=4 ? String(r.c||'').includes(d) : w.every(x=>nrm(r.n).includes(x))).slice(0,40); }
+  if(!L.length){ $('phList').innerHTML='<div class="hint">'+(PHM==='none'?'لا يوجد طلاب بدون رقم ✅':'لا توجد نتائج.')+'</div>'; return; }
+  $('phList').innerHTML=L.map(r=>`<div class="row col" data-c="${esc(r.c)}"><span class="n"><b>${esc(r.n)}</b> <span class="tag">${esc(r.g)} / ${esc(r.s)}</span></span>
+    <div class="ph"><input inputmode="numeric" maxlength="8" value="${esc(r.p)}" placeholder="رقم ولي الأمر"><button class="btn sm navy">حفظ</button><span class="st"></span></div></div>`).join('');
+  $('phList').querySelectorAll('.row').forEach(el=>{
+    const inp=el.querySelector('input'), bt=el.querySelector('button'), st=el.querySelector('.st');
+    bt.onclick=async()=>{ const ph=dig(inp.value);
+      if(ph && !/^[79]\d{7}$/.test(ph)){ st.className='st bad'; st.textContent='8 أرقام تبدأ بـ 7 أو 9'; return; }
+      bt.disabled=true; st.className='st'; st.textContent='…';
+      let r={}; try{ r=await api({action:'setPhone',pin:AP,civil:el.dataset.c,phone:ph}); }catch(e){ r={ok:false,msg:'تعذّر الاتصال'}; }
+      bt.disabled=false;
+      if(r.ok){ const row=DATA.rows.find(x=>x.c===el.dataset.c); if(row) row.p=r.phone; st.className='st ok'; st.textContent='✓ حُفظ';
+        $('k2').textContent=DATA.rows.filter(x=>x.p.length>=8).length; $('phN').textContent=DATA.rows.filter(x=>x.p.length<8).length; }
+      else { st.className='st bad'; st.textContent=r.msg||'لم يُحفظ'; } };
+  });
+}
+
+/* ----- طلب مساعدة ----- */
+$('helpBtn').onclick=()=>{ $('help').classList.toggle('hide'); if(!$('help').classList.contains('hide')){ if(dig($('civil').value)) $('hCivil').value=dig($('civil').value); $('hName').focus(); } };
+$('hSend').onclick=()=>{
+  const n=$('hName').value.trim(), c=$('hCls').value.trim(), cv=dig($('hCivil').value), ph=dig($('hPhone').value);
+  if(n.split(/\s+/).length<3) return msg($('hm'),'اكتب اسم الطالب كاملًا (ثلاثيًا على الأقل).','err');
+  if(!c) return msg($('hm'),'اكتب الصف والشعبة.','err');
+  if(cv.length<5) return msg($('hm'),'اكتب الرقم المدني للطالب.','err');
+  if(!/^[79]\d{7}$/.test(ph)) return msg($('hm'),'اكتب رقم الهاتف العُماني من 8 أرقام.','err');
+  const t=`السلام عليكم، أرجو تحديث رقم ولي الأمر لعرض نتيجة الطالب:\nاسم الطالب: ${n}\nالصف والشعبة: ${c}\nالرقم المدني: ${cv}\nرقم ولي الأمر الحالي: ${ph}`;
+  msg($('hm'),'سيُفتح واتساب الآن، اضغط «إرسال» في المحادثة. ستُبلَّغون بعد تحديث الرقم.','info');
+  window.open('https://wa.me/'+SCHOOL_WA+'?text='+encodeURIComponent(t),'_blank');
+};
 
 /* ----- التشغيل ----- */
 if(DEMO) $('demo').classList.remove('hide');
